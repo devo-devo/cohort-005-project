@@ -1,12 +1,38 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import {
   quizzes,
   quizQuestions,
   quizOptions,
   quizAttempts,
   quizAnswers,
+  QuestionType,
 } from "~/db/schema";
 import type { Db } from "./db";
+
+type QuizOption = typeof quizOptions.$inferSelect;
+
+/** One query for every question's options, grouped by question id. */
+function getOptionsForQuestions(database: Db, questionIds: number[]) {
+  const byQuestion = new Map<number, QuizOption[]>();
+  if (questionIds.length === 0) return byQuestion;
+
+  const rows = database
+    .select()
+    .from(quizOptions)
+    .where(inArray(quizOptions.questionId, questionIds))
+    .all();
+
+  for (const row of rows) {
+    const options = byQuestion.get(row.questionId);
+    if (options) {
+      options.push(row);
+    } else {
+      byQuestion.set(row.questionId, [row]);
+    }
+  }
+
+  return byQuestion;
+}
 
 export function getQuizByLessonId(database: Db, lessonId: number) {
   return database
@@ -31,16 +57,18 @@ export function getQuizWithQuestions(database: Db, quizId: number) {
     .orderBy(quizQuestions.position)
     .all();
 
-  const questionsWithOptions = questions.map((question) => {
-    const options = database
-      .select()
-      .from(quizOptions)
-      .where(eq(quizOptions.questionId, question.id))
-      .all();
-    return { ...question, options };
-  });
+  const optionsByQuestion = getOptionsForQuestions(
+    database,
+    questions.map((question) => question.id)
+  );
 
-  return { ...quiz, questions: questionsWithOptions };
+  return {
+    ...quiz,
+    questions: questions.map((question) => ({
+      ...question,
+      options: optionsByQuestion.get(question.id) ?? [],
+    })),
+  };
 }
 
 export function getBestAttempt(database: Db, userId: number, quizId: number) {
@@ -93,12 +121,16 @@ export function computeResult(
       .orderBy(quizQuestions.position)
       .all();
 
+    const optionsByQuestion = getOptionsForQuestions(
+      database,
+      questions.map((q) => q.id)
+    );
+
     let correct = 0;
     const total = questions.length;
     const questionResults: QuestionResult[] = [];
 
-    for (let i = 0; i < questions.length; i++) {
-      const q = questions[i];
+    for (const q of questions) {
       const selected = selectedAnswers[q.id];
 
       if (!selected) {
@@ -111,28 +143,14 @@ export function computeResult(
         continue;
       }
 
-      let correctOptionId = null;
-      if (q.questionType === "multiple_choice") {
-        const opts = database
-          .select()
-          .from(quizOptions)
-          .where(eq(quizOptions.questionId, q.id))
-          .all();
-        const correctOpt = opts.find((o) => o.isCorrect === true);
-        correctOptionId = correctOpt ? correctOpt.id : null;
-      } else if (q.questionType === "true_false") {
-        const correctOpt = database
-          .select()
-          .from(quizOptions)
-          .where(
-            and(
-              eq(quizOptions.questionId, q.id),
-              eq(quizOptions.isCorrect, true)
-            )
-          )
-          .get();
-        correctOptionId = correctOpt ? correctOpt.id : null;
-      }
+      // An unknown question type has no correct option, so its answer is wrong.
+      const knowsType =
+        q.questionType === QuestionType.MultipleChoice ||
+        q.questionType === QuestionType.TrueFalse;
+      const correctOptionId = knowsType
+        ? (optionsByQuestion.get(q.id)?.find((o) => o.isCorrect === true)?.id ??
+          null)
+        : null;
 
       const isCorrect = selected === correctOptionId;
       if (isCorrect) correct++;
@@ -149,29 +167,37 @@ export function computeResult(
     const passed = scoreValue > 0.7;
     const grade = calculateGrade(scoreValue);
 
-    const attempt = database
-      .insert(quizAttempts)
-      .values({
-        userId,
-        quizId,
-        score: scoreValue,
-        passed,
-      })
-      .returning()
-      .get();
+    // The attempt and its answers must both land, or neither: an attempt
+    // without its answers is a result nothing can explain.
+    const attempt = database.transaction((tx) => {
+      const attempt = tx
+        .insert(quizAttempts)
+        .values({
+          userId,
+          quizId,
+          score: scoreValue,
+          passed,
+        })
+        .returning()
+        .get();
 
-    for (const result of questionResults) {
-      if (result.selectedOptionId !== null) {
-        database
-          .insert(quizAnswers)
-          .values({
-            attemptId: attempt.id,
-            questionId: result.questionId,
-            selectedOptionId: result.selectedOptionId,
-          })
-          .run();
+      const answers = questionResults.flatMap((result) =>
+        result.selectedOptionId === null
+          ? []
+          : [
+              {
+                attemptId: attempt.id,
+                questionId: result.questionId,
+                selectedOptionId: result.selectedOptionId,
+              },
+            ]
+      );
+      if (answers.length > 0) {
+        tx.insert(quizAnswers).values(answers).run();
       }
-    }
+
+      return attempt;
+    });
 
     return {
       attemptId: attempt.id,
