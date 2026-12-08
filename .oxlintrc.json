@@ -103,7 +103,7 @@
       }
     },
     {
-      "files": ["**/*.test.ts", "**/*.test.tsx"],
+      "files": ["**/*.test.ts", "**/*.test.tsx", "**/tests/fixtures.ts"],
       "rules": {
         "max-lines-per-function": "off"
       }

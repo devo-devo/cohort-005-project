@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import * as schema from "~/db/schema";
 import { LessonProgressStatus } from "~/db/schema";
 import { flattenCourseLessons } from "../index.server";
 import { setUpCourse } from "./fixtures";
@@ -98,22 +97,9 @@ describe("lesson progress", () => {
 });
 
 describe("video watch state", () => {
-  function watch(positionSeconds: number, createdAt: string) {
-    course.db
-      .insert(schema.videoWatchEvents)
-      .values({
-        userId: course.base.user.id,
-        lessonId: course.lessons[0].id,
-        eventType: "progress",
-        positionSeconds,
-        createdAt,
-      })
-      .run();
-  }
-
   it("resumes from the latest position and counts the furthest one", () => {
-    watch(300, "2026-10-06T12:00:00.000Z");
-    watch(120, "2026-10-06T12:05:00.000Z");
+    course.watch(300, "2026-10-06T12:00:00.000Z");
+    course.watch(120, "2026-10-06T12:05:00.000Z");
     const ids = { userId: course.base.user.id, lessonId: course.lessons[0].id };
 
     expect(course.viewer.getLastWatchPosition(ids.userId, ids.lessonId)).toBe(
@@ -130,7 +116,7 @@ describe("video watch state", () => {
       0
     );
 
-    watch(900, "2026-10-06T12:00:00.000Z");
+    course.watch(900, "2026-10-06T12:00:00.000Z");
     expect(
       course.viewer.calculateWatchProgress(ids.userId, ids.lessonId, 600)
     ).toBe(100);

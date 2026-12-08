@@ -1,5 +1,4 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import * as schema from "~/db/schema";
 import { QuestionType } from "~/db/schema";
 import { setUpCourse } from "./fixtures";
 
@@ -7,41 +6,12 @@ let course: ReturnType<typeof setUpCourse>;
 let quizId: number;
 let questions: { id: number; right: number; wrong: number }[];
 
-function addQuestion(position: number, questionType: QuestionType) {
-  const question = course.db
-    .insert(schema.quizQuestions)
-    .values({ quizId, questionText: `Q${position}`, questionType, position })
-    .returning()
-    .get();
-  const [right, wrong] = [true, false].map(
-    (isCorrect) =>
-      course.db
-        .insert(schema.quizOptions)
-        .values({
-          questionId: question.id,
-          optionText: String(isCorrect),
-          isCorrect,
-        })
-        .returning()
-        .get().id
-  );
-  return { id: question.id, right, wrong };
-}
-
 beforeEach(() => {
   course = setUpCourse();
-  quizId = course.db
-    .insert(schema.quizzes)
-    .values({
-      lessonId: course.lessons[0].id,
-      title: "Check",
-      passingScore: 0.7,
-    })
-    .returning()
-    .get().id;
+  quizId = course.addQuiz(course.lessons[0].id).id;
   questions = [
-    addQuestion(1, QuestionType.MultipleChoice),
-    addQuestion(2, QuestionType.TrueFalse),
+    course.addQuestion(quizId, 1, QuestionType.MultipleChoice),
+    course.addQuestion(quizId, 2, QuestionType.TrueFalse),
   ];
 });
 
@@ -121,7 +91,7 @@ describe("scoring an attempt", () => {
   });
 
   it("ignores an answer to a question of an unknown type", () => {
-    const odd = addQuestion(3, "essay" as QuestionType);
+    const odd = course.addQuestion(quizId, 3, "essay" as QuestionType);
 
     const result = score({ [odd.id]: odd.right });
     expect(result?.questionResults[2]).toMatchObject({
@@ -137,7 +107,7 @@ describe("grading", () => {
     const ten = [
       ...questions,
       ...Array.from({ length: 8 }, (_, i) =>
-        addQuestion(i + 3, QuestionType.TrueFalse)
+        course.addQuestion(quizId, i + 3, QuestionType.TrueFalse)
       ),
     ];
     return course.viewer.computeResult(
@@ -160,15 +130,7 @@ describe("grading", () => {
   });
 
   it("scores a quiz with no questions as zero", () => {
-    const empty = course.db
-      .insert(schema.quizzes)
-      .values({
-        lessonId: course.lessons[1].id,
-        title: "Empty",
-        passingScore: 0.7,
-      })
-      .returning()
-      .get();
+    const empty = course.addQuiz(course.lessons[1].id, "Empty");
 
     expect(
       course.viewer.computeResult(course.base.user.id, empty.id, {})

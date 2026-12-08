@@ -1,8 +1,5 @@
 import { describe, it, expect, beforeEach } from "vitest";
-import { eq } from "drizzle-orm";
-import * as schema from "~/db/schema";
 import { UserRole } from "~/db/schema";
-import { markdown } from "~/lib/text";
 import { setUpCourse } from "./fixtures";
 
 let course: ReturnType<typeof setUpCourse>;
@@ -11,34 +8,10 @@ beforeEach(() => {
   course = setUpCourse();
 });
 
-function post(
-  body: string,
-  { userId = course.base.user.id, parentId = null as number | null } = {}
-) {
-  return course.db
-    .insert(schema.comments)
-    .values({
-      lessonId: course.lessons[0].id,
-      userId,
-      parentId,
-      body: markdown(body),
-    })
-    .returning()
-    .get();
-}
-
-function softDelete(commentId: number) {
-  course.db
-    .update(schema.comments)
-    .set({ deletedAt: "2026-10-06T12:00:00.000Z" })
-    .where(eq(schema.comments.id, commentId))
-    .run();
-}
-
 describe("the lesson's discussion", () => {
   it("nests replies under their question and marks the instructor", () => {
-    const question = post("Why use unknown?");
-    post("Because it is safe.", {
+    const question = course.post("Why use unknown?");
+    course.post("Because it is safe.", {
       userId: course.base.instructor.id,
       parentId: question.id,
     });
@@ -52,9 +25,9 @@ describe("the lesson's discussion", () => {
   });
 
   it("blanks a deleted question but keeps its replies", () => {
-    const question = post("Never mind");
-    post("Still useful", { parentId: question.id });
-    softDelete(question.id);
+    const question = course.post("Never mind");
+    course.post("Still useful", { parentId: question.id });
+    course.softDelete(question.id);
 
     const [thread] = course.viewer.getLessonThread(course.lessons[0].id);
     expect(thread).toMatchObject({ deleted: true, body: "" });
@@ -62,13 +35,13 @@ describe("the lesson's discussion", () => {
   });
 
   it("drops a deleted question with no replies", () => {
-    softDelete(post("Oops").id);
+    course.softDelete(course.post("Oops").id);
 
     expect(course.viewer.getLessonThread(course.lessons[0].id)).toEqual([]);
   });
 
   it("renders bodies to HTML without the deleted text", async () => {
-    post("**bold**");
+    course.post("**bold**");
 
     const [rendered] = await course.viewer.renderThread(
       course.viewer.getLessonThread(course.lessons[0].id)
@@ -77,13 +50,9 @@ describe("the lesson's discussion", () => {
   });
 
   it("marks a platform admin's post", () => {
-    const admin = course.db
-      .insert(schema.users)
-      .values({ name: "Ada", email: "ada@example.com", role: UserRole.Admin })
-      .returning()
-      .get();
-    post("Moderating", { userId: admin.id });
-    post("Learning");
+    const admin = course.addUser("Ada", UserRole.Admin);
+    course.post("Moderating", { userId: admin.id });
+    course.post("Learning");
 
     expect(
       course.viewer
@@ -93,9 +62,9 @@ describe("the lesson's discussion", () => {
   });
 
   it("hides a deleted reply", () => {
-    const question = post("Question");
-    softDelete(post("Retracted", { parentId: question.id }).id);
-    post("Kept", { parentId: question.id });
+    const question = course.post("Question");
+    course.softDelete(course.post("Retracted", { parentId: question.id }).id);
+    course.post("Kept", { parentId: question.id });
 
     const [thread] = course.viewer.getLessonThread(course.lessons[0].id);
     expect(thread.replies.map((r) => r.body)).toEqual(["Kept"]);
