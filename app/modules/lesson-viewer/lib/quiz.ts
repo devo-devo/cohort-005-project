@@ -147,9 +147,9 @@ export function computeResult(
       const knowsType =
         q.questionType === QuestionType.MultipleChoice ||
         q.questionType === QuestionType.TrueFalse;
+      const options = optionsByQuestion.get(q.id) ?? [];
       const correctOptionId = knowsType
-        ? (optionsByQuestion.get(q.id)?.find((o) => o.isCorrect === true)?.id ??
-          null)
+        ? (options.find((o) => o.isCorrect === true)?.id ?? null)
         : null;
 
       const isCorrect = selected === correctOptionId;

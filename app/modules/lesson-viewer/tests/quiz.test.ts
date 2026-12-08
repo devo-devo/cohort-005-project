@@ -30,6 +30,12 @@ describe("a lesson's quiz", () => {
       course.lessons[0].id
     );
   });
+
+  it("has no questions when the quiz is empty", () => {
+    const empty = course.addQuiz(course.lessons[1].id, "Empty");
+
+    expect(course.viewer.getQuizWithQuestions(empty.id)?.questions).toEqual([]);
+  });
 });
 
 describe("scoring an attempt", () => {
@@ -63,6 +69,36 @@ describe("scoring an attempt", () => {
       correct: false,
       selectedOptionId: questions[1].wrong,
       correctOptionId: questions[1].right,
+    });
+  });
+
+  it("records each selected answer against the attempt", () => {
+    const result = score({
+      [questions[0].id]: questions[0].right,
+      [questions[1].id]: questions[1].wrong,
+    });
+
+    expect(
+      course
+        .answersFor(result?.attemptId ?? -1)
+        .map((answer) => [answer.questionId, answer.selectedOptionId])
+    ).toEqual([
+      [questions[0].id, questions[0].right],
+      [questions[1].id, questions[1].wrong],
+    ]);
+  });
+
+  it("treats a question with no correct option as wrong", () => {
+    const noAnswer = course.addEmptyQuestion(
+      quizId,
+      3,
+      QuestionType.MultipleChoice
+    );
+
+    const result = score({ [noAnswer.id]: 1 });
+    expect(result?.questionResults[2]).toMatchObject({
+      correct: false,
+      correctOptionId: null,
     });
   });
 

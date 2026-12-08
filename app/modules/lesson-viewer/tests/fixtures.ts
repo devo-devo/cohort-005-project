@@ -96,6 +96,18 @@ export function setUpCourse() {
     return { id: question.id, right, wrong };
   }
 
+  function addEmptyQuestion(
+    quizId: number,
+    position: number,
+    questionType: QuestionType
+  ) {
+    return db
+      .insert(schema.quizQuestions)
+      .values({ quizId, questionText: `Q${position}`, questionType, position })
+      .returning()
+      .get();
+  }
+
   function addUser(name: string, role = UserRole.Student) {
     return db
       .insert(schema.users)
@@ -146,6 +158,14 @@ export function setUpCourse() {
       .run();
   }
 
+  function answersFor(attemptId: number) {
+    return db
+      .select()
+      .from(schema.quizAnswers)
+      .where(eq(schema.quizAnswers.attemptId, attemptId))
+      .all();
+  }
+
   return {
     db,
     base,
@@ -157,9 +177,11 @@ export function setUpCourse() {
     addLesson,
     addQuiz,
     addQuestion,
+    addEmptyQuestion,
     addUser,
     post,
     softDelete,
     watch,
+    answersFor,
   };
 }
