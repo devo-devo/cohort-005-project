@@ -4,6 +4,8 @@ import { LessonProgressStatus } from "~/db/schema";
 import { flattenCourseLessons } from "../index.server";
 import { setUpCourse } from "./fixtures";
 
+const NOW = new Date("2026-10-06T12:00:00.000Z");
+
 let course: ReturnType<typeof setUpCourse>;
 
 beforeEach(() => {
@@ -55,7 +57,7 @@ describe("lesson progress", () => {
 
   it("leaves a completed lesson completed when it is viewed again", () => {
     const [lesson] = course.lessons;
-    course.viewer.markLessonComplete(course.base.user.id, lesson.id);
+    course.viewer.markLessonComplete(course.base.user.id, lesson.id, NOW);
     course.viewer.markLessonInProgress(course.base.user.id, lesson.id);
 
     expect(
@@ -66,21 +68,21 @@ describe("lesson progress", () => {
   it("completes a lesson that was in progress", () => {
     const [lesson] = course.lessons;
     course.viewer.markLessonInProgress(course.base.user.id, lesson.id);
-    course.viewer.markLessonComplete(course.base.user.id, lesson.id);
+    course.viewer.markLessonComplete(course.base.user.id, lesson.id, NOW);
 
     const progress = course.viewer.getLessonProgress(
       course.base.user.id,
       lesson.id
     );
     expect(progress?.status).toBe(LessonProgressStatus.Completed);
-    expect(progress?.completedAt).not.toBeNull();
+    expect(progress?.completedAt).toBe(NOW.toISOString());
   });
 
   it("collects the learner's progress across the whole course only", () => {
     const [hello, , generics] = course.lessons;
-    course.viewer.markLessonComplete(course.base.user.id, hello.id);
+    course.viewer.markLessonComplete(course.base.user.id, hello.id, NOW);
     course.viewer.markLessonInProgress(course.base.user.id, generics.id);
-    course.viewer.markLessonComplete(course.base.instructor.id, hello.id);
+    course.viewer.markLessonComplete(course.base.instructor.id, hello.id, NOW);
 
     const records = course.viewer.getLessonProgressForCourse(
       course.base.user.id,

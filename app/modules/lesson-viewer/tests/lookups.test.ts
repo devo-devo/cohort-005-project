@@ -4,6 +4,8 @@ import { LessonProgressStatus } from "~/db/schema";
 import { markdown } from "~/lib/text";
 import { setUpCourse } from "./fixtures";
 
+const NOW = new Date("2026-10-06T12:00:00.000Z");
+
 let course: ReturnType<typeof setUpCourse>;
 
 beforeEach(() => {
@@ -92,7 +94,7 @@ describe("progress across courses", () => {
     const userId = course.base.user.id;
     course.viewer.markLessonInProgress(userId, course.lessons[0].id);
     course.viewer.markLessonInProgress(userId, course.lessons[0].id);
-    course.viewer.markLessonComplete(userId, otherLesson.id);
+    course.viewer.markLessonComplete(userId, otherLesson.id, NOW);
 
     expect(
       course.viewer

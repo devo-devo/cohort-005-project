@@ -60,8 +60,11 @@ export function getLessonProgressForCourse(
 
 export function markLessonComplete(
   database: Db,
-  userId: number,
-  lessonId: number
+  {
+    userId,
+    lessonId,
+    completedAt,
+  }: { userId: number; lessonId: number; completedAt: Date }
 ) {
   const existing = getLessonProgress(database, userId, lessonId);
 
@@ -70,7 +73,7 @@ export function markLessonComplete(
       .update(lessonProgress)
       .set({
         status: LessonProgressStatus.Completed,
-        completedAt: new Date().toISOString(),
+        completedAt: completedAt.toISOString(),
       })
       .where(eq(lessonProgress.id, existing.id))
       .returning()
@@ -83,7 +86,7 @@ export function markLessonComplete(
       userId,
       lessonId,
       status: LessonProgressStatus.Completed,
-      completedAt: new Date().toISOString(),
+      completedAt: completedAt.toISOString(),
     })
     .returning()
     .get();
