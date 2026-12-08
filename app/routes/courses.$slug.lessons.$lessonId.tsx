@@ -56,6 +56,15 @@ const deleteCommentSchema = z.object({
   commentId: z.coerce.number().int(),
 });
 
+const submitQuizSchema = z
+  .object({ quizId: z.coerce.number().int() })
+  .catchall(z.string());
+
+const quizAnswerSchema = z.object({
+  questionId: z.coerce.number().int(),
+  optionId: z.coerce.number().int(),
+});
+
 /**
  * The course named by this route's slug, through this lesson. A lesson in
  * another course, or a malformed lesson id, counts as not found.
@@ -410,10 +419,11 @@ export async function action({ params, request }: Route.ActionArgs) {
   }
 
   if (intent === "submit-quiz") {
-    const quizId = Number(formData.get("quizId"));
-    if (isNaN(quizId)) {
+    const parsed = parseFormData(formData, submitQuizSchema);
+    if (!parsed.success) {
       throw data("Invalid quiz ID", { status: 400 });
     }
+    const { quizId } = parsed.data;
     // Scope the quiz to this lesson so a quiz elsewhere can't be reached by
     // posting its id to this route.
     const quiz = lessonViewer.getQuizById(quizId);
@@ -423,13 +433,14 @@ export async function action({ params, request }: Route.ActionArgs) {
 
     // Collect answers: form fields named "question-{questionId}" with value = optionId
     const selectedAnswers: Record<number, number> = {};
-    for (const [key, value] of formData.entries()) {
-      if (key.startsWith("question-")) {
-        const questionId = Number(key.replace("question-", ""));
-        const optionId = Number(value);
-        if (!isNaN(questionId) && !isNaN(optionId)) {
-          selectedAnswers[questionId] = optionId;
-        }
+    for (const [key, value] of Object.entries(parsed.data)) {
+      if (!key.startsWith("question-")) continue;
+      const answer = quizAnswerSchema.safeParse({
+        questionId: key.slice("question-".length),
+        optionId: value,
+      });
+      if (answer.success) {
+        selectedAnswers[answer.data.questionId] = answer.data.optionId;
       }
     }
 
