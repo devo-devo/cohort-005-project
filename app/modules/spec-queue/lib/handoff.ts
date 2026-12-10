@@ -13,19 +13,17 @@ export type HandoffContext = {
 
 export type HandoffAction = "hand-to-review" | "park" | "none";
 
+/**
+ * The whole decision is the action: `hand-to-review` closes the child and
+ * sends its PR to review, `park` leaves it open and labels it `agent:blocked`,
+ * and `none` stops the chain. Callers switch on it rather than reading flags
+ * that could disagree with it.
+ */
 export type HandoffDecision = {
   action: HandoffAction;
   ticket: number | null;
-  /** Close the child so the next survey advances the frontier. */
-  closeTicket: boolean;
-  /** Leave the child open and label it `agent:blocked`. */
-  parkTicket: boolean;
-  /** Hand the shipped draft PR to the review flow. */
-  requestReview: boolean;
   addLabels: string[];
   removeLabels: string[];
-  /** Ask the chain for another survey after applying this handoff. */
-  continueQueue: boolean;
 };
 
 const AGENT_IN_PROGRESS_LABEL = "agent:in-progress";
@@ -52,12 +50,8 @@ function shippedHandoff(ticket: number): HandoffDecision {
   return {
     action: "hand-to-review",
     ticket,
-    closeTicket: true,
-    parkTicket: false,
-    requestReview: true,
     addLabels: [],
     removeLabels: [AGENT_IN_PROGRESS_LABEL],
-    continueQueue: true,
   };
 }
 
@@ -65,12 +59,8 @@ function failedHandoff(ticket: number): HandoffDecision {
   return {
     action: "park",
     ticket,
-    closeTicket: false,
-    parkTicket: true,
-    requestReview: false,
     addLabels: [AGENT_BLOCKED_LABEL],
     removeLabels: [AGENT_IN_PROGRESS_LABEL],
-    continueQueue: true,
   };
 }
 
@@ -78,11 +68,7 @@ function noHandoff(): HandoffDecision {
   return {
     action: "none",
     ticket: null,
-    closeTicket: false,
-    parkTicket: false,
-    requestReview: false,
     addLabels: [],
     removeLabels: [],
-    continueQueue: false,
   };
 }

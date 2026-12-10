@@ -8,12 +8,8 @@ describe("decideHandoff", () => {
     expect(decideHandoff(buildable, "shipped")).toEqual({
       action: "hand-to-review",
       ticket: 47,
-      closeTicket: true,
-      parkTicket: false,
-      requestReview: true,
       addLabels: [],
       removeLabels: ["agent:in-progress"],
-      continueQueue: true,
     });
   });
 
@@ -21,12 +17,8 @@ describe("decideHandoff", () => {
     expect(decideHandoff(buildable, "failed")).toEqual({
       action: "park",
       ticket: 47,
-      closeTicket: false,
-      parkTicket: true,
-      requestReview: false,
       addLabels: ["agent:blocked"],
       removeLabels: ["agent:in-progress"],
-      continueQueue: true,
     });
   });
 
@@ -59,12 +51,8 @@ describe("decideHandoff", () => {
     expect(decideHandoff(context, "shipped")).toEqual({
       action: "none",
       ticket: null,
-      closeTicket: false,
-      parkTicket: false,
-      requestReview: false,
       addLabels: [],
       removeLabels: [],
-      continueQueue: false,
     });
   });
 
