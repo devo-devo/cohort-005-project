@@ -183,12 +183,12 @@ describe("decideSpecQueue spec selection", () => {
     ).toBe(39);
   });
 
-  it.each([0, -1, 1.5, "not-a-number", true])(
+  it.each([0, -1, 1.5, "0", "-1", "1.5", "", " ", "not-a-number", true])(
     "treats an invalid spec selection %s as missing",
     (requestedIssueNumber) => {
       expect(
         decideSpecQueue(
-          { requestedIssueNumber: requestedIssueNumber as number },
+          { requestedIssueNumber: requestedIssueNumber as number | string },
           []
         ).mode
       ).toBe("no-spec");
