@@ -117,14 +117,19 @@ describe("review push handoff", () => {
     );
   });
 
-  it.each(["", "../escape", "has space", "has/slash", "-leading"])(
-    "refuses to build a fallback branch with run id %j",
-    (runId) => {
-      expect(() => fallbackBranchName("agent/issue-7-123", runId)).toThrow(
-        "run id must be a safe path token"
-      );
-    }
-  );
+  it.each([
+    "",
+    "../escape",
+    "has space",
+    "has/slash",
+    "-leading",
+    "9..9",
+    "release.lock",
+  ])("refuses to build a fallback branch with run id %j", (runId) => {
+    expect(() => fallbackBranchName("agent/issue-7-123", runId)).toThrow(
+      "run id must be a safe path token"
+    );
+  });
 
   it("does not invent a fallback when the review committed no fixes", () => {
     const handoff = decideReviewHandoff({

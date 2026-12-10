@@ -73,7 +73,11 @@ function safeBranch(branch: string): string {
 
 function safeRunId(runId: string): string {
   const trimmed = runId.trim();
-  if (!/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(trimmed)) {
+  if (
+    !/^[A-Za-z0-9][A-Za-z0-9._-]*$/.test(trimmed) ||
+    trimmed.includes("..") ||
+    trimmed.endsWith(".lock")
+  ) {
     throw new Error("run id must be a safe path token");
   }
   return trimmed;
