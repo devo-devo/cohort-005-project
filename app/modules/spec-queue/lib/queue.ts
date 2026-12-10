@@ -42,8 +42,6 @@ export type QueueDecision = {
   spec: number | null;
   /** Lowest-position eligible ticket, or null when nothing can be built. */
   ticket: number | null;
-  /** Open tickets that are not parked with `agent:blocked`. */
-  open: number;
   /** Open, non-parked tickets whose dependencies are all closed. */
   unblocked: number;
   /** Open tickets parked with `agent:blocked`. */
@@ -99,7 +97,6 @@ export function decideSpecQueue(
     mode: ticket === null ? "drained" : "implement",
     spec,
     ticket,
-    open: counts.open,
     unblocked: frontier.length,
     parked: counts.parked,
     remaining: counts.open,
@@ -112,7 +109,6 @@ function emptyDecision(mode: QueueMode, spec: number | null): QueueDecision {
     mode,
     spec,
     ticket: null,
-    open: 0,
     unblocked: 0,
     parked: 0,
     remaining: 0,

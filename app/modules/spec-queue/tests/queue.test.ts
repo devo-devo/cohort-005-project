@@ -160,7 +160,6 @@ describe("decideSpecQueue spec selection", () => {
       mode: "no-spec",
       spec: null,
       ticket: null,
-      open: 0,
       parked: 0,
       remaining: 0,
       stalled: false,
@@ -203,7 +202,6 @@ describe("decideSpecQueue modes", () => {
       mode: "decompose",
       spec: 39,
       ticket: null,
-      open: 0,
       parked: 0,
       stalled: false,
     });
@@ -218,7 +216,6 @@ describe("decideSpecQueue modes", () => {
     ).toMatchObject({
       mode: "drained",
       ticket: null,
-      open: 0,
       unblocked: 0,
       parked: 0,
       remaining: 0,
@@ -236,7 +233,6 @@ describe("decideSpecQueue modes", () => {
     expect(decision).toMatchObject({
       mode: "implement",
       ticket: 12,
-      open: 2,
       unblocked: 2,
       parked: 0,
       remaining: 2,
@@ -277,7 +273,6 @@ describe("decideSpecQueue parked tickets", () => {
     expect(decision).toMatchObject({
       mode: "implement",
       ticket: 42,
-      open: 1,
       unblocked: 1,
       parked: 1,
       remaining: 1,
@@ -306,7 +301,6 @@ describe("decideSpecQueue parked tickets", () => {
     ).toMatchObject({
       mode: "drained",
       ticket: null,
-      open: 0,
       unblocked: 0,
       parked: 2,
       remaining: 0,
@@ -323,7 +317,6 @@ describe("decideSpecQueue parked tickets", () => {
     ).toMatchObject({
       mode: "drained",
       ticket: null,
-      open: 2,
       unblocked: 0,
       parked: 0,
       remaining: 2,
