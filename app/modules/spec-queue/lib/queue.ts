@@ -53,6 +53,7 @@ export type QueueDecision = {
 };
 
 export const AGENT_BLOCKED_LABEL = "agent:blocked";
+export const AGENT_IN_PROGRESS_LABEL = "agent:in-progress";
 
 const DEFAULT_POSITION = 999;
 

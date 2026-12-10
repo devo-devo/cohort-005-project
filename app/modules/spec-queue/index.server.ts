@@ -10,6 +10,7 @@ export type {
 
 export {
   AGENT_BLOCKED_LABEL,
+  AGENT_IN_PROGRESS_LABEL,
   decideSpecQueue,
   parseQueueIssue,
   parseQueueIssues,

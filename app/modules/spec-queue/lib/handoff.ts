@@ -1,5 +1,6 @@
 import {
   AGENT_BLOCKED_LABEL,
+  AGENT_IN_PROGRESS_LABEL,
   type QueueDecision,
   type QueueMode,
 } from "./queue";
@@ -25,8 +26,6 @@ export type HandoffDecision = {
   addLabels: string[];
   removeLabels: string[];
 };
-
-const AGENT_IN_PROGRESS_LABEL = "agent:in-progress";
 
 /**
  * What to do after a build. A shipped child closes and goes to review; a
