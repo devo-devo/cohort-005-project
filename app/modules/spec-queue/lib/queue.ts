@@ -1,3 +1,5 @@
+import { z } from "zod";
+
 export type QueueState = "open" | "closed";
 
 export type LabelledRecord = string | { name: string };
@@ -127,11 +129,14 @@ function selectSpecNumber(selection: SpecSelection): number | null {
   );
 }
 
+const positiveIntValue = z
+  .union([z.number(), z.string()])
+  .pipe(z.coerce.number().int().positive());
+
 function toPositiveInt(value: unknown): number | null {
-  const parsed = typeof value === "string" ? Number(value) : value;
-  return typeof parsed === "number" && Number.isInteger(parsed) && parsed > 0
-    ? parsed
-    : null;
+  if (typeof value === "boolean") return null;
+  const parsed = positiveIntValue.safeParse(value);
+  return parsed.success ? parsed.data : null;
 }
 
 function frontierTickets(
@@ -192,7 +197,9 @@ function normalizeDepends(dependsOn: readonly number[]): number[] {
 
 function positionFromBody(body: string | undefined): number {
   const match = body?.match(/^\s*Position:\s*([0-9]+)\s*$/im);
-  return match ? Number(match[1]) : DEFAULT_POSITION;
+  if (!match) return DEFAULT_POSITION;
+  const parsed = positiveIntValue.safeParse(match[1]);
+  return parsed.success ? parsed.data : DEFAULT_POSITION;
 }
 
 function dependsFromBody(body: string | undefined): number[] {
@@ -201,5 +208,6 @@ function dependsFromBody(body: string | undefined): number[] {
 
   return match[1]
     .split(/[,\s]+/)
-    .map((token) => Number(token.replace(/^#/, "")));
+    .map((token) => positiveIntValue.safeParse(token.replace(/^#/, "")))
+    .flatMap((result) => (result.success ? [result.data] : []));
 }

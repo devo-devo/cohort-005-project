@@ -1,3 +1,4 @@
+import { z } from "zod";
 import {
   claimKey,
   implementBranchName,
@@ -16,19 +17,6 @@ import {
 import { decideHandoff } from "../../app/modules/spec-queue/index.server";
 import { decideReviewHandoff } from "../../app/modules/review-handoff/index.server";
 
-type Command =
-  | "explore-claim"
-  | "implement-claim"
-  | "implement-spec-claim"
-  | "review-claim"
-  | "implement-branch"
-  | "review-fallback-branch"
-  | "run-url"
-  | "status-comment"
-  | "spec-queue"
-  | "spec-handoff"
-  | "review-handoff";
-
 function readJsonArg(index: number): unknown {
   const raw = process.argv[index];
   if (!raw) throw new Error(`missing JSON argument at position ${index}`);
@@ -39,7 +27,7 @@ function out(value: unknown): void {
   process.stdout.write(`${JSON.stringify(value)}\n`);
 }
 
-const command = process.argv[2] as Command;
+const command = process.argv[2];
 
 switch (command) {
   case "explore-claim":
@@ -55,27 +43,46 @@ switch (command) {
     out({ claimKey: claimKey(normalizeReviewTrigger(readJsonArg(3))) });
     break;
   case "implement-branch": {
-    const input = readJsonArg(3) as { issueNumber: number; runId: string };
+    const input = z
+      .object({
+        issueNumber: z.coerce.number().int().positive(),
+        runId: z.string(),
+      })
+      .parse(readJsonArg(3));
     out({ branch: implementBranchName(input.issueNumber, input.runId) });
     break;
   }
   case "review-fallback-branch": {
-    const input = readJsonArg(3) as { prBranch: string; runId: string };
+    const input = z
+      .object({ prBranch: z.string(), runId: z.string() })
+      .parse(readJsonArg(3));
     out({ branch: reviewFallbackBranchName(input.prBranch, input.runId) });
     break;
   }
   case "run-url": {
-    const input = readJsonArg(3) as { jenkinsBaseUrl: string; runId: string };
-    out({
-      url: jenkinsRunUrl({ jenkinsBaseUrl: input.jenkinsBaseUrl }, input.runId),
-    });
+    const input = z
+      .object({
+        jenkinsBaseUrl: z.string(),
+        runId: z.string().optional(),
+        jobName: z.string().optional(),
+        buildNumber: z.union([z.string(), z.number()]).optional(),
+      })
+      .parse(readJsonArg(3));
+    const run =
+      input.jobName && input.buildNumber !== undefined
+        ? { jobName: input.jobName, buildNumber: input.buildNumber }
+        : input.runId;
+    if (!run) throw new Error("runId or jobName+buildNumber is required");
+    out({ url: jenkinsRunUrl({ jenkinsBaseUrl: input.jenkinsBaseUrl }, run) });
     break;
   }
   case "status-comment":
     out({ body: statusCommentBody(readJsonArg(3) as never) });
     break;
   case "spec-queue": {
-    const input = readJsonArg(3) as { selection: unknown; queue: unknown[] };
+    const input = z
+      .object({ selection: z.unknown(), queue: z.array(z.unknown()) })
+      .parse(readJsonArg(3));
     const decision = decideSpecQueue(
       input.selection as never,
       parseQueueIssues(input.queue as never)
@@ -84,10 +91,12 @@ switch (command) {
     break;
   }
   case "spec-handoff": {
-    const input = readJsonArg(3) as {
-      context: unknown;
-      outcome: "shipped" | "failed" | null;
-    };
+    const input = z
+      .object({
+        context: z.unknown(),
+        outcome: z.enum(["shipped", "failed"]).nullable(),
+      })
+      .parse(readJsonArg(3));
     out(decideHandoff(input.context as never, input.outcome));
     break;
   }
