@@ -28,24 +28,25 @@ const trustedAssociations = new Set<AuthorAssociation>([
 ]);
 
 const positiveInt = z.coerce.number().int().positive();
+const nonEmptyTrimmedString = z.string().trim().min(1);
 
 const exploreTriggerSchema = z.object({
   kind: z.literal("explore"),
   label: z.literal("agent:explore"),
-  repo: z.string().min(1),
+  repo: nonEmptyTrimmedString,
 });
 
 const implementTriggerSchema = z.object({
   kind: z.literal("implement"),
   label: z.literal("agent:implement"),
-  repo: z.string().min(1),
+  repo: nonEmptyTrimmedString,
   issueNumber: positiveInt,
 });
 
 const implementSpecTriggerSchema = z
   .object({
     kind: z.literal("implement-spec"),
-    repo: z.string().min(1),
+    repo: nonEmptyTrimmedString,
     source: z.enum(["label", "schedule", "manual"]),
     label: z.literal("agent:implement-spec").optional(),
     specIssueNumber: positiveInt.optional(),
@@ -70,12 +71,15 @@ const implementSpecTriggerSchema = z
 const reviewTriggerSchema = z.object({
   kind: z.literal("review"),
   label: z.literal("agent:review"),
-  repo: z.string().min(1),
+  repo: nonEmptyTrimmedString,
   prNumber: positiveInt,
-  prAuthorAssociation: z.string().min(1),
-  prRepo: z.string().min(1),
-  headRef: z.string().min(1),
-  headSha: z.string().regex(/^[0-9a-f]{7,40}$/i, "head SHA must be hex"),
+  prAuthorAssociation: nonEmptyTrimmedString,
+  prRepo: nonEmptyTrimmedString,
+  headRef: nonEmptyTrimmedString,
+  headSha: z
+    .string()
+    .trim()
+    .regex(/^[0-9a-f]{7,40}$/i, "head SHA must be hex"),
 });
 
 export type ExploreTrigger = z.infer<typeof exploreTriggerSchema>;
