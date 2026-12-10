@@ -66,7 +66,7 @@ pipeline {
             node --import tsx scripts/factory/decide.ts explore-claim '{"kind":"explore","label":"agent:explore","repo":"${params.GITHUB_REPO}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).claimKey)"
           """, returnStdout: true).trim()
           env.RUN_URL = sh(script: """
-            node --import tsx scripts/factory/decide.ts run-url '{"jenkinsBaseUrl":"${params.JENKINS_BASE_URL}","runId":"${env.BUILD_NUMBER}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).url)"
+            node --import tsx scripts/factory/decide.ts run-url '{"jenkinsBaseUrl":"${params.JENKINS_BASE_URL}","runId":"${env.BUILD_NUMBER}","jobName":"${env.JOB_BASE_NAME}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).url)"
           """, returnStdout: true).trim()
         }
         echo "Claim: ${env.CLAIM_KEY}"
@@ -124,21 +124,30 @@ pipeline {
             set -eu
             # The plan is agent output; validate shape and apply only after validation.
             test -s "$WORKSPACE/.factory-out/plan.json"
-            jq -e 'type=="object" and (.tickets|type)=="array"' "$WORKSPACE/.factory-out/plan.json" >/dev/null
+            jq -e 'type=="object" and (.issues|type)=="array"' "$WORKSPACE/.factory-out/plan.json" >/dev/null
 
             BATCH="$(cat /tmp/explore/batch.json)"
             PLAN="$WORKSPACE/.factory-out/plan.json"
             # Refuse whole plan when it does not cover the batch exactly.
-            PLAN_NUMBERS="$(jq -c '[.tickets[].number] | sort' "$PLAN")"
+            PLAN_NUMBERS="$(jq -c '[.issues[].number] | sort' "$PLAN")"
             test "$PLAN_NUMBERS" = "$BATCH"
 
-            for row in $(jq -c '.tickets[]' "$PLAN"); do
+            shopt -s nullglob
+            for row in $(jq -c '.issues | sort_by([.duplicate_of != null, .number]) | .[]' "$PLAN"); do
               n=$(jq -r '.number' <<<"$row")
               comment=$(jq -r '.comment' <<<"$row")
-              close_as=$(jq -r '.close_as_duplicate_of // empty' <<<"$row")
-              gh issue comment "$n" --body "$comment <!-- factory:status -->"
-              if [ -n "$close_as" ]; then
-                gh issue close "$n" --comment "Closing as duplicate of #${close_as}. <!-- factory:status -->" || true
+              dup=$(jq -r '.duplicate_of // empty' <<<"$row")
+              if [ -n "$dup" ]; then
+                next="Closed as duplicate of #$dup."
+              else
+                next="Explored. Settle the open questions, then label \`agent:implement\` yourself."
+              fi
+              printf '%s\n\n---\n\n_%s_ [Jenkins run](%s)\n' "$comment" "$next" "$RUN_URL" > /tmp/comment.md
+              attach=()
+              for png in /tmp/evidence/"$n"-*.png; do attach+=(--attach "$png"); done
+              gh issue comment "$n" --body-file /tmp/comment.md "${attach[@]}"
+              if [ -n "$dup" ]; then
+                gh api --method PATCH "repos/$GH_REPO/issues/$n" -f state=closed -f state_reason=duplicate --silent || true
               fi
               gh issue edit "$n" --remove-label "agent:in-progress" || true
             done

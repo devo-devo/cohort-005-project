@@ -69,7 +69,7 @@ pipeline {
             node --import tsx scripts/factory/decide.ts implement-branch '{"issueNumber":${params.ISSUE_NUMBER},"runId":"${env.BUILD_NUMBER}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).branch)"
           """, returnStdout: true).trim()
           env.RUN_URL = sh(script: """
-            node --import tsx scripts/factory/decide.ts run-url '{"jenkinsBaseUrl":"${params.JENKINS_BASE_URL}","runId":"${env.BUILD_NUMBER}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).url)"
+            node --import tsx scripts/factory/decide.ts run-url '{"jenkinsBaseUrl":"${params.JENKINS_BASE_URL}","runId":"${env.BUILD_NUMBER}","jobName":"${env.JOB_BASE_NAME}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).url)"
           """, returnStdout: true).trim()
         }
         echo "Claim: ${env.CLAIM_KEY} branch=${env.BRANCH}"

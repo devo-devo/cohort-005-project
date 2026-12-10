@@ -46,4 +46,4 @@ Decision logic lives in:
 
 ## Cutover
 
-`.github/workflows/agent-*.yml` remain as behavioral reference but their `on:` triggers are disabled (`workflow_dispatch` only, no label/schedule triggers), so Jenkins is the sole live orchestrator in the target repository.
+`.github/workflows/agent-*.yml` remain as behavioral reference. Per ticket #49 cutover, their live factory triggers/schedules should be disabled so Jenkins is the sole orchestrator in the target repository; this branch does not edit `.github/` (reviewer instruction left it untouched) so that cutover step is still pending.

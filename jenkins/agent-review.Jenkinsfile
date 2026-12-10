@@ -71,7 +71,7 @@ pipeline {
         checkout scm
         sh '''
           set -eu
-          git fetch origin "$PR_HEAD_BRANCH"
+          git fetch origin "$PR_HEAD_BRANCH" "$PR_BASE_REF"
           git checkout "$PR_HEAD_SHA"
           npm ci
         '''
@@ -85,7 +85,7 @@ pipeline {
             node --import tsx scripts/factory/decide.ts review-claim '{"kind":"review","label":"agent:review","repo":"${params.GITHUB_REPO}","prNumber":${params.PR_NUMBER},"prAuthorAssociation":"${params.PR_AUTHOR_ASSOCIATION}","prRepo":"${params.PR_REPO}","headRef":"${params.PR_HEAD_BRANCH}","headSha":"${params.PR_HEAD_SHA}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).claimKey)"
           """, returnStdout: true).trim()
           env.RUN_URL = sh(script: """
-            node --import tsx scripts/factory/decide.ts run-url '{"jenkinsBaseUrl":"${params.JENKINS_BASE_URL}","runId":"${env.BUILD_NUMBER}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).url)"
+            node --import tsx scripts/factory/decide.ts run-url '{"jenkinsBaseUrl":"${params.JENKINS_BASE_URL}","runId":"${env.BUILD_NUMBER}","jobName":"${env.JOB_BASE_NAME}"}' | node -e "process.stdout.write(JSON.parse(require('fs').readFileSync(0,'utf8')).url)"
           """, returnStdout: true).trim()
         }
         echo "Claim: ${env.CLAIM_KEY}"
@@ -112,7 +112,8 @@ pipeline {
               gh pr edit "$PR_NUMBER" --add-label "agent:in-progress"
 
               # Collect primary sources (no PR body as spec source beyond ticket link).
-              gh pr view "$PR_NUMBER" --json body --jq .body > /tmp/pr-body.md
+              gh pr view "$PR_NUMBER" --json body,title --jq '.body' > /tmp/pr-body.md
+              gh pr view "$PR_NUMBER" --json title --jq '.title' > /tmp/pr-title.txt
               issue=$(grep -oiE '(closes|fixes|resolves) #[0-9]+' /tmp/pr-body.md | head -n1 | grep -oE '[0-9]+' || true)
               if [ -n "$issue" ]; then
                 gh issue view "$issue" --json number,title,body --jq '"# Ticket #" + (.number|tostring) + ": " + .title + "\\n\\n" + .body' > /tmp/review-spec.md
@@ -160,16 +161,30 @@ pipeline {
                   git status --short
                 fi
                 auth="$(printf 'x-access-token:%s' "$GH_TOKEN" | base64 -w0)"
-                if git -c core.hooksPath=/dev/null -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/${PR_HEAD_BRANCH}"; then
+                if git -c core.hooksPath=/dev/null -c "http.https://${GITHUB_HOST}/.extraheader=AUTHORIZATION: basic $auth" push "https://${GITHUB_HOST}/${GH_REPO}.git" "HEAD:refs/heads/${PR_HEAD_BRANCH}"; then
                   push_succeeded=true
                 else
-                  fallback_branch="${PR_HEAD_BRANCH}-${BUILD_NUMBER}"
-                  git -c core.hooksPath=/dev/null -c "http.https://github.com/.extraheader=AUTHORIZATION: basic $auth" push "https://github.com/${GH_REPO}.git" "HEAD:refs/heads/${fallback_branch}"
-                  {
-                    echo "The \`agent:review\` run on #${PR_NUMBER} committed fixes on top of \`${PR_HEAD_BRANCH}\`, but \`${PR_HEAD_BRANCH}\` moved during the run and the push was rejected. These are those fixes, so they are not lost. Keep this PR or #${PR_NUMBER}, and close the other."
-                    echo ""
-                    echo "Built unattended by [this run](${RUN_URL})."
-                  } > /tmp/review-fallback.md
+                  node --import tsx -e "
+                    const fs=require('fs');
+                    const {decideReviewHandoff}=await import('./app/modules/review-handoff/index.server.ts');
+                    const d=decideReviewHandoff({
+                      repo: process.env.GH_REPO,
+                      prNumber: Number(process.env.PR_NUMBER),
+                      baseRef: process.env.PR_BASE_REF,
+                      headBranch: process.env.PR_HEAD_BRANCH,
+                      runId: process.env.BUILD_NUMBER,
+                      runUrl: process.env.RUN_URL,
+                      fixesCommitted: true,
+                      pushSucceeded: false,
+                      verdict: fs.existsSync('/tmp/review-verdict.md') && fs.readFileSync('/tmp/review-verdict.md','utf8').trim() ? {result: (fs.readFileSync('/tmp/review-verdict.md','utf8').includes('## Standards: PASS') && fs.readFileSync('/tmp/review-verdict.md','utf8').includes('## Spec: PASS')) ? 'pass':'fail', body: fs.readFileSync('/tmp/review-verdict.md','utf8')} : null,
+                      prTitle: process.env.PR_TITLE || undefined,
+                      inlineFindings: []
+                    });
+                    fs.writeFileSync('/tmp/review-fallback.md', d.push.fallbackPr.body);
+                    fs.writeFileSync('/tmp/fallback-branch.txt', d.push.branch);
+                  "
+                  fallback_branch="$(cat /tmp/fallback-branch.txt)"
+                  git -c core.hooksPath=/dev/null -c "http.https://${GITHUB_HOST}/.extraheader=AUTHORIZATION: basic $auth" push "https://${GITHUB_HOST}/${GH_REPO}.git" "HEAD:refs/heads/${fallback_branch}"
                   gh pr create --draft --base "$PR_BASE_REF" --head "$fallback_branch" --title "$(gh pr view "$PR_NUMBER" --json title --jq .title) (review run ${BUILD_NUMBER})" --body-file /tmp/review-fallback.md > /tmp/fallback-url.txt
                   fallback_url="$(cat /tmp/fallback-url.txt)"
                 fi
@@ -193,6 +208,7 @@ pipeline {
               export FALLBACK_URL="$fallback_url"
               export VERDICT_PRESENT="$verdict_present"
               export VERDICT_RESULT="$verdict_result"
+              export PR_TITLE="$(cat /tmp/pr-title.txt 2>/dev/null || true)"
 
               node --import tsx -e "
                 const fs=require('fs');
@@ -207,8 +223,8 @@ pipeline {
                   fixesCommitted: process.env.FIXES_COMMITTED==='true',
                   pushSucceeded: process.env.PUSH_SUCCEEDED==='true',
                   verdict: process.env.VERDICT_PRESENT==='true' ? {result: process.env.VERDICT_RESULT, body: fs.readFileSync('/tmp/review-verdict.md','utf8')} : null,
-                  prTitle: undefined,
-                  inlineFindings: []
+                  prTitle: process.env.PR_TITLE || undefined,
+                  inlineFindings: fs.existsSync(process.env.WORKSPACE + '/.factory-out/review-comments.json') ? ((JSON.parse(fs.readFileSync(process.env.WORKSPACE + '/.factory-out/review-comments.json','utf8')).comments) || []) : []
                 };
                 const d = decideReviewHandoff(input);
                 fs.writeFileSync('/tmp/review-handoff.json', JSON.stringify(d));
@@ -239,7 +255,11 @@ pipeline {
                 jq -c '.' "$WORKSPACE/.factory-out/review-comments.json" > /tmp/review-comments.json || true
                 # Post as a review when body has comments; ignore malformed/empty output.
                 if jq -e '.comments and (.comments|length)>0' /tmp/review-comments.json >/dev/null 2>&1; then
-                  gh api -X POST "repos/${GH_REPO}/pulls/${PR_NUMBER}/reviews" --input /tmp/review-comments.json || true
+                  target_pr="$PR_NUMBER"
+                  if [ "$mode" = "fallback" ] && [ -s /tmp/fallback-url.txt ]; then
+                    target_pr=$(gh pr view "$(cat /tmp/fallback-url.txt)" --json number --jq .number 2>/dev/null || echo "$PR_NUMBER")
+                  fi
+                  gh api -X POST "repos/${GH_REPO}/pulls/${target_pr}/reviews" --input /tmp/review-comments.json || true
                 fi
               fi
 
