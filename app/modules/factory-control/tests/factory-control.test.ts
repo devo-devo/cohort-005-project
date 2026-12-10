@@ -334,9 +334,7 @@ describe("status comments and run links", () => {
         kind: "implement-spec",
         runUrl,
       })
-    ).toContain(
-      "Re-add `agent:implement-spec` or use the Jenkins manual trigger to retry."
-    );
+    ).toContain("Take `agent:blocked` off to put it back in the queue.");
     expect(
       statusCommentBody({
         status: "failed",

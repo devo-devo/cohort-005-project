@@ -274,7 +274,7 @@ function retryInstruction(kind: StatusCommentInput["kind"]): string {
     case "explore":
       return "Re-add `agent:explore` to retry.";
     case "implement-spec":
-      return "Re-add `agent:implement-spec` or use the Jenkins manual trigger to retry.";
+      return "Take `agent:blocked` off to put it back in the queue.";
   }
 }
 
