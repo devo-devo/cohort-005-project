@@ -5,7 +5,8 @@ export type LabelledRecord = string | { name: string };
 /**
  * A queue issue as it comes back from the tracker. `position` and
  * `dependsOn` may be supplied directly, or read from the machine lines the
- * decomposer writes into the ticket body.
+ * decomposer writes into the ticket body. `dependsOn` holds ticket positions,
+ * not issue numbers.
  */
 export type QueueIssueInput = {
   number: number;
