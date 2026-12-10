@@ -36,6 +36,15 @@ covering what the page shows. `npm run lint:boundaries` enforces this for the
 instructor analytics route only; apply it to every other module by hand. See
 [app/modules/README.md](./app/modules/README.md).
 
+## UI fixes have a regression check
+
+A fix for a visual bug includes a check that fails if the reported defect
+returns. Test the affected structure, placement, or styling in the narrowest
+reliable way available. Use a browser visual test for layout details when the
+repo has that tooling; otherwise add a focused rendered-output assertion and
+capture before/after browser evidence. A screenshot alone documents the fix
+but does not guard against regression.
+
 ## Arrange tests through the module under test
 
 Test setup calls the module's own functions. When the function you need does
@@ -45,6 +54,12 @@ change to how the module stores its data leaves its tests alone.
 ## Keep files under 5000 tokens
 
 Keep every file under 5000 tokens.
+
+## Fix lint violations before widening allowlists
+
+When code hits a complexity or size limit, simplify or split it before adding
+an exemption. Add an allowlist entry only when the code has an unavoidable
+reason to exceed the limit, and explain that reason next to the exemption.
 
 ## Wrap related writes in a transaction
 
