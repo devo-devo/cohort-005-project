@@ -253,7 +253,7 @@ describe("status comments and run links", () => {
   it("includes the Jenkins run URL and retry instructions for blocked/failure", () => {
     const runUrl = jenkinsRunUrl(
       { jenkinsBaseUrl: "https://jenkins.example.com/" },
-      "123"
+      { jobName: "agent-implement", buildNumber: "123" }
     );
     const failed = statusCommentBody({
       status: "failed",
@@ -264,7 +264,7 @@ describe("status comments and run links", () => {
       branch: "agent/issue-7-123",
     });
 
-    expect(runUrl).toBe("https://jenkins.example.com/job/factory/123/");
+    expect(runUrl).toBe("https://jenkins.example.com/job/agent-implement/123/");
     expect(failed).toContain(runUrl);
     expect(failed).toContain("Implementer run **failed**");
     expect(failed).toContain(
@@ -286,7 +286,10 @@ describe("status comments and run links", () => {
     expect(blocked).toContain(runUrl);
 
     expect(() =>
-      jenkinsRunUrl({ jenkinsBaseUrl: "https://jenkins.example.com/" }, "../x")
+      jenkinsRunUrl(
+        { jenkinsBaseUrl: "https://jenkins.example.com/" },
+        { jobName: "../x", buildNumber: "1" }
+      )
     ).toThrow("run id must be a safe path token");
   });
 

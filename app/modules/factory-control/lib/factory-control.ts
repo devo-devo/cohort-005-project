@@ -189,11 +189,19 @@ function safeBranchSegment(branch: string): string {
 
 export function jenkinsRunUrl(
   config: Pick<FactoryControlConfig, "jenkinsBaseUrl">,
-  runId: string
+  run: { jobName: string; buildNumber: string | number } | string
 ): string {
   const base = config.jenkinsBaseUrl.replace(/\/+$/, "");
-  const run = encodeURIComponent(runIdToken(runId));
-  return `${base}/job/factory/${run}/`;
+  if (typeof run === "string") {
+    const build = encodeURIComponent(runIdToken(run));
+    return `${base}/${build}/`;
+  }
+  const job = runIdToken(run.jobName);
+  const build = String(run.buildNumber).trim();
+  if (!/^[0-9]+$/.test(build)) {
+    throw new Error("build number must be a positive integer");
+  }
+  return `${base}/job/${encodeURIComponent(job)}/${encodeURIComponent(build)}/`;
 }
 
 type Status = "building" | "blocked" | "failed" | "succeeded";
