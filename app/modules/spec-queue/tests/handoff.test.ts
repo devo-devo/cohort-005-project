@@ -68,4 +68,47 @@ describe("decideHandoff", () => {
       decideHandoff({ mode: "implement", ticket: null }, "shipped").action
     ).toBe("none");
   });
+
+  it("produces no handoff when only parked tickets remain", () => {
+    const queue = decideSpecQueue({ requestedIssueNumber: 39 }, [
+      {
+        number: 61,
+        state: "OPEN",
+        labels: ["agent:blocked"],
+        body: "Position: 1\nDepends on: \n",
+      },
+    ]);
+
+    expect(queue).toMatchObject({ mode: "drained", parked: 1, stalled: true });
+    expect(decideHandoff(queue, "shipped").action).toBe("none");
+    expect(decideHandoff(queue, "failed").action).toBe("none");
+  });
+
+  it("produces no handoff when a dependency cycle stalls the queue", () => {
+    const queue = decideSpecQueue({ requestedIssueNumber: 39 }, [
+      {
+        number: 71,
+        state: "OPEN",
+        labels: [],
+        body: "Position: 1\nDepends on: 2\n",
+      },
+      {
+        number: 72,
+        state: "OPEN",
+        labels: [],
+        body: "Position: 2\nDepends on: 1\n",
+      },
+    ]);
+
+    expect(queue).toMatchObject({ mode: "drained", stalled: true });
+    expect(decideHandoff(queue, "shipped").action).toBe("none");
+  });
+
+  it("produces no handoff when the spec selection is absent", () => {
+    const queue = decideSpecQueue({}, []);
+
+    expect(queue).toMatchObject({ mode: "no-spec", spec: null });
+    expect(decideHandoff(queue, "shipped").action).toBe("none");
+    expect(decideHandoff(queue, "failed").action).toBe("none");
+  });
 });
