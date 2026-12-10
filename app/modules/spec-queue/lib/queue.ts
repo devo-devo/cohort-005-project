@@ -125,10 +125,14 @@ function selectSpecNumber(selection: SpecSelection): number | null {
 }
 
 function toPositiveInt(value: unknown): number | null {
-  const parsed = typeof value === "string" ? Number(value) : value;
-  return typeof parsed === "number" && Number.isInteger(parsed) && parsed > 0
-    ? parsed
-    : null;
+  if (typeof value === "string") {
+    const parsed = Number(value);
+    return Number.isInteger(parsed) && parsed > 0 ? parsed : null;
+  }
+  if (typeof value === "number") {
+    return Number.isInteger(value) && value > 0 ? value : null;
+  }
+  return null;
 }
 
 function frontierTickets(
@@ -193,7 +197,7 @@ function positionFromBody(body: string | undefined): number {
 }
 
 function dependsFromBody(body: string | undefined): number[] {
-  const match = body?.match(/^\s*Depends on:\s*(.*)$/im);
+  const match = body?.match(/^\s*Depends on:\s*(.*)/im);
   if (!match) return [];
 
   return match[1]
