@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  canActOnTrustedIssue,
   canReviewPullRequest,
   claimKey,
   implementBranchName,
@@ -420,5 +421,16 @@ describe("trust and scope guards", () => {
         prAuthorAssociation: "CONTRIBUTOR",
       })
     ).toBe(false);
+  });
+
+  it("guards ticket/spec actions to trusted collaborators", () => {
+    expect(canActOnTrustedIssue({ authorAssociation: "COLLABORATOR" })).toBe(
+      true
+    );
+    expect(canActOnTrustedIssue({ authorAssociation: "OWNER" })).toBe(true);
+    expect(canActOnTrustedIssue({ authorAssociation: "CONTRIBUTOR" })).toBe(
+      false
+    );
+    expect(canActOnTrustedIssue({ authorAssociation: "NONE" })).toBe(false);
   });
 });

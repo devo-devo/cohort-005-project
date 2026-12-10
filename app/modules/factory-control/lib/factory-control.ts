@@ -116,6 +116,12 @@ export function isTrustedAuthorAssociation(
   return trustedAssociations.has(association as AuthorAssociation);
 }
 
+export function canActOnTrustedIssue(input: {
+  authorAssociation: string;
+}): boolean {
+  return isTrustedAuthorAssociation(input.authorAssociation);
+}
+
 /** Same-repository PRs only; forks are never eligible for review. */
 export function canReviewPullRequest(trigger: {
   repo: string;

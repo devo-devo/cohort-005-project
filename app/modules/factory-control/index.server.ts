@@ -10,6 +10,7 @@ export type {
 } from "./lib/factory-control";
 
 export {
+  canActOnTrustedIssue,
   canReviewPullRequest,
   claimKey,
   implementBranchName,
